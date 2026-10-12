@@ -1,14 +1,14 @@
 var target = Argument("target", "Default");
 var configuration = Argument("configuration", "Release");
-var framework = Argument("framework", "net472");
+var framework = Argument("framework", "net10.0");
 
 var solution = File("./RWAILib.sln");
 var modVersion = EnvironmentVariable("ModVersion") ?? "1.0.0";
 var repository = EnvironmentVariable("Repository") ?? "";
 
 // Project paths
-var aiCoreProject = File("./AICore/Source/1.5.csproj");
-var aiItemsProject = File("./AIItems/Source/1.5.csproj");
+var aiCoreProject = File("./AICore/Source/1.7.csproj");
+var aiItemsProject = File("./AIItems/Source/1.7.csproj");
 
 Task("Clean")
     .Does(() => {

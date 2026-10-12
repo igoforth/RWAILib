@@ -16,7 +16,7 @@ Commit changes inside the submodule first, then bump the pointer in this superpr
 
 A local, untracked `MIGRATION-1.7.md` holds the plan for moving to RimWorld 1.7 (net10.0, Harmony 3, JSON-RPC instead of gRPC, LiteDB instead of the gzip cache). The rest of this file describes the current 1.5 codebase; when that file is present, consult it before changing anything it marks for removal.
 
-`bootstrap.py` at the repo root is published as a release asset and downloaded by the mod at runtime. The two `PLACEHOLDER_STRING_*` tokens near the bottom are substituted by `BootstrapTool.InitializePlaceholders` before it runs.
+`bootstrap.py` at the repo root is the legacy first-run installer that 1.5 builds of the mod download from the latest GitHub release at runtime. The 1.7 mod installs its runtime in C# (`RuntimeInstaller` and friends in `AICore/Source`); keep the script publishing until 1.5 is retired.
 
 ## Build
 
@@ -77,7 +77,7 @@ AICore creates `RWAI/` next to RimWorld's config folder (`Directory.GetParent(Ge
 
 Three static managers each expose `UpdateRunningState(bool)`: `BootstrapTool` (download/update), `ServerManager` (Python process), `JobClient` (gRPC channel to `127.0.0.1:50051`). `AICoreMod`'s constructor calls `BootstrapTool.Init()` before `GetSettings` (hardware detection must precede settings, whose constructor reads VRAM), applies Harmony patches, then in `LongEventHandler.ExecuteWhenFinished` either starts an update check (which starts server and client when done) or starts server and client directly. `AICoreSettings.Enabled`'s setter is the user-facing switch that drives the same managers. `Settings.IsConfigured` is `Enabled && BootstrapTool.IsConfigured`.
 
-Update path: `BootstrapTool` compares `.version` against the latest GitHub release, downloads `bootstrap.py` and a cosmopolitan `python` binary, substitutes placeholders, and runs the script, which fetches curl, llamafile, the server pyz, and a model (HuggingFace, or ModelScope for Chinese-language users).
+Update path: `BootstrapTool` compares `.version` against the latest GitHub release tag, then `RuntimeInstaller` downloads the cosmopolitan `python` that hosts the server, the latest llamafile and `AIServer.pyz` releases, writes `.version`, and downloads the model chosen by `RuntimeCatalog.SelectModel` (HuggingFace, or ModelScope for Chinese UI languages). Model downloads resume from a `.part` file; progress feeds `BootstrapTool.PercentComplete` and the Busy status.
 
 `ServerManager` launches `bin/python AIServer.pyz --loglevel ... --modelsize ...` through `sh` or `powershell.exe` with cwd `RWAI/`. Server stderr is forwarded to the RimWorld log. Shutdown sends SIGINT via `ProcessInterruptHelper`, waits 1s, then force-kills.
 
@@ -85,7 +85,7 @@ Periodic work runs from a Harmony postfix on `UIRoot.UIRootUpdate` (`GenerallTim
 
 ### AIServer internals
 
-`loader.py` becomes the pyz's `__main__` and re-execs the vendored platform-specific CPython bundled inside the zip. `AIServer.main` then runs three supervised asyncio tasks joined by two queues: `run_llama_forever` (llamafile HTTP server on `:50052`), `server.run` (gRPC `JobManager` on `:50051`, puts requests on the input queue and waits for the matching job id on the output queue), and `client.run` (pulls jobs, calls llamafile's OpenAI-compatible API with GBNF grammars from `schemas/` and Babel-localized prompts from `templates.py`, pushes responses). `supervisor` restarts a task on failure and exits the process if it crash-loops.
+`loader.py` becomes the pyz's `__main__` and re-execs the vendored platform-specific CPython bundled inside the zip. `AIServer.main` then runs three supervised asyncio tasks joined by two queues: `run_llama_forever` (llamafile 0.10+, which is upstream `llama-server`, on `:50052`; launch flags live in `config.build_config`, and the chat template comes from the GGUF), `server.run` (gRPC `JobManager` on `:50051`, puts requests on the input queue and waits for the matching job id on the output queue), and `client.run` (pulls jobs, calls llamafile's OpenAI-compatible API with GBNF grammars from `schemas/` and Babel-localized prompts from `templates.py`, pushes responses). `supervisor` restarts a task on failure and exits the process if it crash-loops.
 
 Model selection: `--modelsize` picks the largest (or for SMALL, smallest) file under `models/` whose name contains the size; the chat template in `LLAMAFILE_TEMPLATES` is chosen from that name.
 

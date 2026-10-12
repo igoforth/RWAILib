@@ -7,8 +7,8 @@ var modVersion = EnvironmentVariable("ModVersion") ?? "1.0.0";
 var repository = EnvironmentVariable("Repository") ?? "";
 
 // Project paths
-var aiCoreProject = File("./AICore/Source/1.7.csproj");
-var aiItemsProject = File("./AIItems/Source/1.7.csproj");
+var aiCoreProject = File("./AICore/Source/AICore.csproj");
+var aiItemsProject = File("./AIItems/Source/AIItems.csproj");
 
 Task("Clean")
     .Does(() => {

@@ -20,36 +20,46 @@ A local, untracked `MIGRATION-1.7.md` holds the plan for moving to RimWorld 1.7 
 
 ## Build
 
-Requires the .NET SDK (9.x works locally; CI uses 8.x). No RimWorld install is needed: `Krafs.Rimworld.Ref` supplies reference assemblies.
+Requires the .NET 10 SDK (pinned in `.tool-versions`, managed with asdf) and a RimWorld 1.7 install or a copy of its root assemblies. The projects look for `Assembly-CSharp.dll` in `$(RimWorldAssemblyDir)`, defaulting to `~/.local/src/RimWorld-1.7-decompiled/lib`; override with the `RIMWORLD_ASSEMBLY_DIR` environment variable or an MSBuild property.
 
 ```sh
-dotnet build -f net472 -c Release            # whole solution, AICore then AIItems
-dotnet build AICore/Source/1.5.csproj -f net472 -c Release
-dotnet build -f net472 -c Debug              # defines DEBUG: verbose LogTool output, server runs with --loglevel DEBUG
-dotnet cake                                   # same two builds via build.cake; needs `dotnet tool restore` first
+dotnet build -c Release                       # whole solution: both mods and both test projects
+dotnet build AICore/Source/AICore.csproj -c Release
+dotnet build -c Debug                         # defines DEBUG: verbose LogTool output, server runs with --loglevel DEBUG
+dotnet cake                                   # same two mod builds via build.cake; needs `dotnet tool restore` first
 ```
 
 `.config/` and `tools/` are gitignored, so a fresh clone must recreate the Cake tool manifest (`dotnet new tool-manifest && dotnet tool install cake.tool`) before `dotnet cake` works.
 
-There are no tests.
+### Tests
+
+```sh
+dotnet test                                   # AICore.Tests and AIItems.Tests (xunit)
+dotnet test AICore/Tests/AICore.Tests.csproj --filter "FullyQualifiedName~JobClientTests"
+cd AIServer && uv run pytest                  # Python suite; uv run pytest tests/test_config.py -k small for one file or test
+```
+
+The C# tests run outside the game. `GameAssemblyResolver` in each test project hooks `AssemblyLoadContext.Default.Resolving` to load game assemblies from `RimWorldAssemblyDir` on demand. Keep tests to code paths that do not initialize game state: `Verse.Log.Message` and reading `LanguageDatabase.activeLanguage` are safe, `GenFilePaths`, `Prefs`, `UnityData` and anything needing a map are not. The mod projects expose internals to their test projects via `InternalsVisibleTo`.
+
+The Python package imports without side effects: `AIServer.config.current` is set by `main()` and tests install a `Config` through the `configured` fixture in `tests/conftest.py`.
 
 ### What a build produces
 
-Each mod's `Source/Common.props` runs a post-build pipeline: ILRepack merges every dependency DLL into one `<Mod>/1.5/Assemblies/<Mod>.dll`, `About.xml` gets `modVersion` from `Directory.Build.props`, everything is copied to `<Mod>/Build/`, zipped to `<Mod>/<Mod>.zip`, and then `Build/` and `1.5/` are deleted. The zip is the installable artifact; unzip it into RimWorld's `Mods/` to test in-game. AICore's build also extracts the gRPC native libraries into `AICore/Libraries/*.gz`, which `BootstrapTool.SetGrpcOverrideLocation` decompresses at runtime.
+Each mod's `Source/ILRepack.targets` runs after build: ILRepack merges the explicitly listed NuGet dependencies (internalized) into `<Mod>/1.7/Assemblies/<Mod>.dll`, then `About.xml` gets `modVersion` from `Directory.Build.props`. Game assemblies, Harmony and AICore are never merged. `CopyLocalLockFileAssemblies` is on so NuGet DLLs reach `bin/` for the merge. Packaging the mod folder for the Workshop is a separate step (not yet scripted for 1.7).
 
 ### Compiler strictness
 
 `TreatWarningsAsErrors`, `AnalysisMode=AllEnabledByDefault`, and `WarningsAsErrors=nullable` are all on, so any analyzer warning fails the build. The root `.editorconfig` tunes severities: `var` is required for locals, namespaces are file-scoped, `CA2007` (ConfigureAwait) is a warning. Use `#pragma warning disable` with the rule ID for deliberate exceptions, as the existing code does.
 
-`EnableDefaultCompileItems` is false. New `.cs` files must be added to the `<Compile Include=...>` list in `Source/Common.props` or they will not compile. `Source/unused/` holds parked code that is intentionally not in that list.
+`EnableDefaultCompileItems` is false. New `.cs` files must be added to the `<Compile Include=...>` list in `Source/<Mod>.csproj` or they will not compile.
 
 ### AIServer (Python)
 
-Python is pinned to `==3.11.*` (`.python-version`) and managed with uv: `uv sync` creates the venv, `uv run <cmd>` runs tools inside it, `uv lock` refreshes `uv.lock`. The build backend is `uv_build`. `AIServer/README.md` has the full packaging recipe: `uv pip install --target build .` to stage the package and its runtime deps, byte-compile, swap in `loader.py` as `__main__.py`, compile translations, vendor per-platform CPython and grpcio from `AIServer/vendor/`, re-zip. The server must run from inside the pyz: `client.py` reads its GBNF grammars with `ZipFile(sys.argv[0])`, and it expects the cwd to contain `bin/llamafile` and `models/`.
+Python is pinned to `==3.11.*` (`.python-version`) and managed with uv: `uv sync` creates the venv, `uv run <cmd>` runs tools inside it, `uv lock` refreshes `uv.lock`. The build backend is `uv_build`. `AIServer/README.md` has the full packaging recipe: `uv pip install --target build .` to stage the package and its runtime deps, byte-compile, swap in `loader.py` as `__main__.py`, compile translations, vendor per-platform CPython and grpcio from `AIServer/vendor/`, re-zip. `main()` resolves `bin/llamafile` and `models/` relative to the cwd (the `RWAI/` runtime directory); grammars and the translation blob are read through `importlib.resources` and a lazy zip read, so the package imports cleanly outside the pyz.
 
-### Protobuf
+### Job contract
 
-The C#/Python contract is `job.proto`, kept as two identical copies: `AICore/Protos/v3/job.proto` (C# stubs generated at build by Grpc.Tools) and `AIServer/protos/job.proto` (Python stubs are checked in at `AIServer/src/AIServer/job/job_pb2*.py` and must be regenerated with grpcio-tools). Change both copies together. New job types go in the `oneof job_payload` / `oneof job_result` pairs; the server dispatches on `request.WhichOneof("job_payload")` in `client.py` `AIClient.start`.
+The C# side of the mod-to-server contract lives in `AICore/Source/Jobs.cs` as plain records plus an `IJobTransport` interface; `JobClient` queues jobs until a transport is installed. The Python server still speaks the old gRPC protocol defined in `AIServer/protos/job.proto` (stubs checked in under `AIServer/src/AIServer/job/`, regenerated with grpcio-tools). The two sides do not interoperate until the JSON-RPC transport from the migration plan replaces gRPC on both.
 
 ### Translations
 
@@ -65,13 +75,13 @@ AICore creates `RWAI/` next to RimWorld's config folder (`Directory.GetParent(Ge
 
 ### AICore lifecycle
 
-Three static managers each expose `UpdateRunningState(bool)`: `BootstrapTool` (download/update), `ServerManager` (Python process), `JobClient` (gRPC channel to `127.0.0.1:50051`). `AICoreMod`'s constructor calls `BootstrapTool.Init()` before `GetSettings` (hardware detection and native lib extraction must precede settings), applies Harmony patches, then in `LongEventHandler.ExecuteWhenFinished` either starts an update check (which starts server and client when done) or starts server and client directly. `AICoreSettings.Enabled`'s setter is the user-facing switch that drives the same managers. `Settings.IsConfigured` is `Enabled && BootstrapTool.IsConfigured`.
+Three static managers each expose `UpdateRunningState(bool)`: `BootstrapTool` (download/update), `ServerManager` (Python process), `JobClient` (gRPC channel to `127.0.0.1:50051`). `AICoreMod`'s constructor calls `BootstrapTool.Init()` before `GetSettings` (hardware detection must precede settings, whose constructor reads VRAM), applies Harmony patches, then in `LongEventHandler.ExecuteWhenFinished` either starts an update check (which starts server and client when done) or starts server and client directly. `AICoreSettings.Enabled`'s setter is the user-facing switch that drives the same managers. `Settings.IsConfigured` is `Enabled && BootstrapTool.IsConfigured`.
 
 Update path: `BootstrapTool` compares `.version` against the latest GitHub release, downloads `bootstrap.py` and a cosmopolitan `python` binary, substitutes placeholders, and runs the script, which fetches curl, llamafile, the server pyz, and a model (HuggingFace, or ModelScope for Chinese-language users).
 
 `ServerManager` launches `bin/python AIServer.pyz --loglevel ... --modelsize ...` through `sh` or `powershell.exe` with cwd `RWAI/`. Server stderr is forwarded to the RimWorld log. Shutdown sends SIGINT via `ProcessInterruptHelper`, waits 1s, then force-kills.
 
-Periodic work runs from a Harmony postfix on `UIRoot.UIRootUpdate` (`GenerallTimeUpdates_Patch` in `Patches.cs`) using `UpdateTaskTime` entries: server status every 2s, `JobClient.MonitorJobsAsync` every 5s, language refresh every 5s. `Main.Perform` marshals work onto the Unity main thread through a coroutine-drained queue. `Tools.SafeAsync` is the fire-and-forget wrapper for async work.
+Periodic work runs from a Harmony postfix on `UIRoot.UIRootUpdate` (`GenerallTimeUpdates_Patch` in `Patches.cs`): it drains the `Main.Perform` game-thread queue, then runs `UpdateTaskTime` entries for server status every 2s, `JobClient.MonitorJobsAsync` every 5s, and language refresh every 5s. `LogTool` writes directly to `Verse.Log`, which is thread-safe on 1.7. `Tools.SafeAsync` is the fire-and-forget wrapper for async work.
 
 ### AIServer internals
 
@@ -85,4 +95,4 @@ Model selection: `--modelsize` picks the largest (or for SMALL, smallest) file u
 
 ### Shared code between the two mods
 
-`Tools.cs`, `UX.cs`, and `LogTool.cs` in AIItems are copies of the AICore files with only the namespace and mod-class references changed. AIItems references AICore at compile time only (`ExcludeAssets=runtime`), so it does not merge AICore into its DLL. Edits to one copy should be mirrored in the other.
+`Tools.cs`, `UX.cs`, and `LogTool.cs` in AIItems are copies of the AICore files with only the namespace, mod-class references and log prefix changed (regenerate them with `sed` from the AICore versions). AIItems references AICore at compile time only (`ExcludeAssets=runtime`), so it does not merge AICore into its DLL. Edits to one copy should be mirrored in the other.

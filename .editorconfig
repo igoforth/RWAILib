@@ -112,9 +112,9 @@ dotnet_style_prefer_auto_properties = true:none
 # ---- Meziantou.Analyzer tuning ----
 # Small cohesive types share a file (the job contract, a patch set, the scheduled tasks); see CLAUDE.md.
 dotnet_diagnostic.MA0048.severity = none
-# Visible static state is the lifecycle smell the RuntimeSupervisor step removes; re-enable MA0069 and CA2211 with it.
-dotnet_diagnostic.MA0069.severity = none
-dotnet_diagnostic.CA2211.severity = none
+# Mutable state lives in instances (RuntimeSupervisor, JobClient) or behind properties; a visible static field is readonly.
+dotnet_diagnostic.MA0069.severity = warning
+dotnet_diagnostic.CA2211.severity = warning
 # Catch-all handlers sit at task boundaries on purpose (bootstrap, server supervision, game-thread queue).
 dotnet_diagnostic.CA1031.severity = none
 # Named arguments for literals add noise on well-known APIs.

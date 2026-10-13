@@ -4,14 +4,14 @@
 
 **为 RimWorld 提供本地、离线的 AI。无需 API 密钥，无需云端，数据不会离开你的电脑。**
 
-RWAILib 是一个框架，它在你自己的电脑上完整运行一个小型语言模型（微软的 [Phi-3](https://huggingface.co/microsoft/Phi-3-mini-4k-instruct)），并将其接入 RimWorld。基于该框架构建的第一个功能，会用 AI 生成的标题和描述来重写游戏内艺术品的风味文本。框架的设计便于日后逐步加入更多由 AI 驱动的功能。
+RWAILib 是一个框架，它在你自己的电脑上完整运行一个小型开源语言模型（[Qwen3.5](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF)，大显存显卡上为 [Gemma 4](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf)），并将其接入 RimWorld。基于该框架构建的第一个功能，会用 AI 生成的标题和描述来重写游戏内艺术品的风味文本。框架的设计便于日后逐步加入更多由 AI 驱动的功能。
 
 它以两个创意工坊（Steam Workshop）模组的形式发布，背后由一个自包含的 Python AI 服务器支撑，该服务器由模组为你自动下载和管理。
 
 - **RimWorldAI Core**：框架本体（[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006)）
 - **RimWorldAI Items**：AI 艺术品描述（[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552)）
 
-> 支持的 RimWorld 版本：**1.5** · 需要 [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077) · 支持 27 种游戏内语言
+> 支持的 RimWorld 版本：**1.7**（`master` 分支为 1.5 版本） · 需要 [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077) · 支持 27 种游戏内语言
 
 ---
 
@@ -20,7 +20,7 @@ RWAILib 是一个框架，它在你自己的电脑上完整运行一个小型语
 - **完全本地运行。** 模型通过 [llamafile](https://github.com/Mozilla-Ocho/llamafile) 在你的硬件上运行。不会向任何外部 API 发送数据。
 - **零配置安装。** 无需 API 密钥。首次运行时，模组会自动下载运行时和一个与你的 GPU 相匹配的模型。
 - **AI 艺术品描述。** 打开任意雕塑或艺术品，其标题和描述会被替换为全新撰写的内容。结果会被缓存。
-- **按硬件选择模型。** 根据你的可用显存（VRAM）选择 Phi-3 模型尺寸，你也可以自行指定。
+- **按硬件选择模型。** 根据你的可用显存（VRAM）选择模型档位，你也可以自行指定。
 - **多语言本地化。** 以 RimWorld 当前运行的语言生成文本（支持 27 种）。
 
 ## 工作原理
@@ -34,26 +34,26 @@ flowchart LR
         B[AICore<br/>JobClient + ServerManager]
     end
     subgraph Local["Local process"]
-        C[AIServer<br/>Python gRPC server]
-        D[llamafile<br/>Phi-3 GGUF]
+        C[AIServer<br/>Python JSON-RPC server]
+        D[llamafile<br/>GGUF 模型]
     end
     A -- JobRequest --> B
-    B -- gRPC :50051 --> C
+    B -- 通过本地套接字的 JSON-RPC --> C
     C -- HTTP :50052 --> D
     D -- text --> C
     C -- JobResponse --> B
     B -- callback --> A
 ```
 
-当你查看一件艺术品时，AIItems 的 Harmony 补丁会对其计算哈希并提交一个 `JobRequest`。AICore 的 `JobClient` 通过 gRPC 将其转发给 Python 服务器，服务器随即对本地的 Phi-3 模型发起提示，并在 `JobResponse` 中返回新的标题和描述。结果会被缓存，因此每件物品只会运行一次模型。
+当你查看一件艺术品时，AIItems 的 Harmony 补丁会对其计算哈希并提交一个 `JobRequest`。AICore 的 `JobClient` 通过 JSON-RPC 将其转发给 Python 服务器，服务器随即对本地模型发起提示，并在 `JobResponse` 中返回新的标题和描述。结果会被缓存，因此每件物品只会运行一次模型。
 
 | 组件 | 语言 | 职责 |
 |------|------|------|
-| **AICore** | C#（Harmony） | 框架本体。引导、启动并监管 Python 服务器；持有 gRPC 通道；设置界面；模型选择；自动更新。 |
+| **AICore** | C#（Harmony） | 框架本体。引导、启动并监管 Python 服务器；持有 JSON-RPC 连接；设置界面；模型选择；自动更新。 |
 | **AIItems** | C#（Harmony） | 功能模组。挂钩 `CompArt.GenerateImageDescription` 以替换为 AI 文本；按物品缓存结果。依赖 AICore。 |
-| **AIServer** | Python 3.11 | 驱动本地 llamafile/Phi-3 实例并生成文本的 gRPC 服务器。以自包含的 `.pyz` 形式分发。 |
+| **AIServer** | Python 3.11 | 驱动本地 llamafile 实例并生成文本的 JSON-RPC 服务器。以自包含的 `.pyz` 形式分发。 |
 
-C# 与 Python 之间的契约是一个 gRPC 服务，定义在 [`AIServer/protos/job.proto`](AIServer/protos/job.proto) 中（并在 `AICore/Protos/` 中镜像）。它使用 `oneof` 任务载荷，因此可以在不破坏通信格式的前提下新增任务类型。
+C# 与 Python 之间的契约是一个小型的、按行分隔的 JSON-RPC 2.0 协议，通过 Unix 套接字（Windows 上为本地 TCP）传输：`hello`、`ping`、`art_description` 和 `shutdown`，每种任务一个方法，因此新增任务类型不会影响其他方法。两端均为手写实现：`AICore/Source/JsonRpc*.cs` 与 `AIServer/src/AIServer/rpc.py`。
 
 ## 安装
 
@@ -70,9 +70,10 @@ C# 与 Python 之间的契约是一个 gRPC 服务，定义在 [`AIServer/protos
 
 | 尺寸 | 模型 | 下载大小 |
 |------|------|----------|
-| **Mini** | Phi-3-mini-4k (Q4_K_M) | 约 2.4 GB |
-| **Small** | Phi-3-medium-128k (IQ2_XS) | 约 4.1 GB |
-| **Medium** | Phi-3-medium-128k (Q4_K_M) | 约 8.6 GB |
+| **Mini** | Qwen3.5-2B (Q4_K_M) | 约 1.3 GB |
+| **Small** | Qwen3.5-4B (Q4_K_M) | 约 2.7 GB |
+| **Medium** | Qwen3.5-9B (Q4_K_M) | 约 5.7 GB |
+| **Large** | Gemma 4 26B-A4B (QAT Q4_0) | 约 14.4 GB |
 
 对于无法访问 HuggingFace 的地区，会根据游戏内语言自动从 [ModelScope（魔搭）](https://modelscope.cn) 提供一个等效的模型。
 
@@ -81,7 +82,7 @@ C# 与 Python 之间的契约是一个 gRPC 服务，定义在 [`AIServer/protos
 游戏内模组设置（RimWorldAI Core）：
 
 - **启用 / 禁用** AI 服务（启动/停止本地服务器）。
-- **模型尺寸**：Mini / Small / Medium / Custom。
+- **模型尺寸**：Mini / Small / Medium / Large / Custom。
 - **启动时检查更新**：将你已安装的服务器版本与最新的 GitHub 发行版进行比较。
 
 ## 隐私
@@ -122,7 +123,7 @@ GitHub Actions 负责 CI 与分发：`main.yml` 在每次推送时构建模组�
 RWAILib/
 ├── AICore/        # C# 框架模组（子模块：RWAI_Core）
 ├── AIItems/       # C# 艺术品描述模组（子模块：RWAI_Items）
-├── AIServer/      # Python gRPC 服务器 + llamafile 驱动（子模块：RWAI_Server）
+├── AIServer/      # Python JSON-RPC 服务器 + llamafile 驱动（子模块：RWAI_Server）
 ├── bootstrap.py   # 首次运行下载器（curl、llamafile、服务器、模型）
 ├── build.cake     # 两个 C# 模组的 Cake 构建脚本
 └── RWAILib.sln

@@ -19,9 +19,6 @@ dotnet_sort_system_directives_first = true
 csharp_style_namespace_declarations = file_scoped
 dotnet_diagnostic.CA2007.severity = warning
 
-# CA2211: Non-constant fields should not be visible
-dotnet_diagnostic.CA2211.severity = suggestion
-
 # IDE0063: Use simple 'using' statement
 dotnet_diagnostic.IDE0063.severity = suggestion
 
@@ -37,14 +34,8 @@ dotnet_diagnostic.IDE0011.severity = silent
 # IDE0060: Remove unused parameter
 dotnet_diagnostic.IDE0060.severity = suggestion
 
-# CA1031: Do not catch general exception types
-dotnet_diagnostic.CA1031.severity = suggestion
-
 # IDE0022: Use block body for method
 dotnet_diagnostic.IDE0022.severity = none
-
-# IDE0032: Use auto property
-dotnet_diagnostic.IDE0032.severity = suggestion
 
 # CA1707: Identifiers should not contain underscores
 dotnet_diagnostic.CA1707.severity = none
@@ -72,3 +63,81 @@ dotnet_diagnostic.CA1310.severity = suggestion
 
 # CS1591: Disable XML documentation warnings
 dotnet_diagnostic.CS1591.severity = none
+
+# ---- Modern C# (12-14) syntax preferences. Enforced in build via EnforceCodeStyleInBuild. ----
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_prefer_primary_constructors = true:warning
+dotnet_style_prefer_collection_expression = when_types_loosely_match:warning
+dotnet_style_object_initializer = true:warning
+dotnet_style_collection_initializer = true:warning
+csharp_style_implicit_object_creation_when_type_is_apparent = true:warning
+csharp_style_prefer_switch_expression = true:warning
+csharp_style_prefer_pattern_matching = true:warning
+csharp_style_prefer_not_pattern = true:warning
+csharp_style_pattern_matching_over_is_with_cast_check = true:warning
+csharp_style_pattern_matching_over_as_with_null_check = true:warning
+csharp_style_prefer_extended_property_pattern = true:warning
+csharp_style_prefer_null_check_over_type_check = true:warning
+dotnet_style_prefer_is_null_check_over_reference_equality_method = true:warning
+csharp_style_prefer_index_operator = true:warning
+csharp_style_prefer_range_operator = true:warning
+csharp_style_prefer_utf8_string_literals = true:warning
+csharp_style_prefer_readonly_struct_member = true:warning
+csharp_prefer_static_local_function = true:warning
+csharp_style_prefer_tuple_swap = true:warning
+csharp_style_prefer_method_group_conversion = true:warning
+csharp_style_prefer_local_over_anonymous_function = true:warning
+csharp_style_throw_expression = true:warning
+csharp_style_inlined_variable_declaration = true:warning
+csharp_style_deconstructed_variable_declaration = true:warning
+csharp_prefer_simple_default_expression = true:warning
+dotnet_style_prefer_compound_assignment = true:warning
+dotnet_style_prefer_simplified_boolean_expressions = true:warning
+csharp_style_expression_bodied_methods = when_on_single_line:warning
+csharp_style_expression_bodied_properties = when_on_single_line:warning
+csharp_style_expression_bodied_accessors = when_on_single_line:warning
+csharp_style_expression_bodied_lambdas = when_on_single_line:warning
+csharp_style_expression_bodied_local_functions = when_on_single_line:warning
+csharp_prefer_system_threading_lock = true:warning
+csharp_style_prefer_implicitly_typed_lambda_expression = true:warning
+csharp_style_prefer_unbound_generic_type_in_nameof = true:warning
+csharp_style_unused_value_assignment_preference = discard_variable:warning
+csharp_prefer_simple_using_statement = true:warning
+dotnet_style_namespace_match_folder = false
+
+# Conditional expressions over if/return often read worse; auto-properties cannot back Scribe's ref fields.
+dotnet_style_prefer_conditional_expression_over_return = false:none
+dotnet_style_prefer_conditional_expression_over_assignment = false:none
+dotnet_style_prefer_auto_properties = true:none
+
+# ---- Meziantou.Analyzer tuning ----
+# Small cohesive types share a file (the job contract, a patch set, the scheduled tasks); see CLAUDE.md.
+dotnet_diagnostic.MA0048.severity = none
+# Visible static state is the lifecycle smell the RuntimeSupervisor step removes; re-enable MA0069 and CA2211 with it.
+dotnet_diagnostic.MA0069.severity = none
+dotnet_diagnostic.CA2211.severity = none
+# Catch-all handlers sit at task boundaries on purpose (bootstrap, server supervision, game-thread queue).
+dotnet_diagnostic.CA1031.severity = none
+# Named arguments for literals add noise on well-known APIs.
+dotnet_diagnostic.MA0003.severity = none
+# Trailing commas in multi-line initializers keep diffs one line.
+dotnet_diagnostic.MA0007.severity = warning
+# Interpolated numbers and enums only reach log lines and the server launch line; no user-facing formatting.
+dotnet_diagnostic.MA0076.severity = none
+# Deprecated duplicate of CA1822.
+dotnet_diagnostic.MA0038.severity = none
+# IMGUI drawing and process supervision are linear; keep the cap, but at a size that fits them.
+MA0051.maximum_lines_per_method = 120
+MA0051.maximum_statements_per_method = 80
+MA0051.skip_local_functions = true
+# CA2007 already covers ConfigureAwait.
+dotnet_diagnostic.MA0004.severity = none
+
+# Test code: synchronization-context and culture concerns do not apply, and literal comparisons read better.
+[**/Tests/**.cs]
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.MA0004.severity = none
+dotnet_diagnostic.MA0006.severity = none
+dotnet_diagnostic.MA0009.severity = none
+dotnet_diagnostic.MA0110.severity = none
+dotnet_diagnostic.SYSLIB1045.severity = none

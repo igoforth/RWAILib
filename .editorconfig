@@ -1,5 +1,4 @@
 [*.cs]
-
 # CS1591: Missing XML comment for publicly visible type or member
 dotnet_diagnostic.CS1591.severity = suggestion
 
@@ -49,8 +48,8 @@ dotnet_diagnostic.CA1815.severity = suggestion
 # CA1051: Do not declare visible instance fields
 dotnet_diagnostic.CA1051.severity = suggestion
 
-# CA1034: Nested types should not be visible
-dotnet_diagnostic.CA1034.severity = suggestion
+# CA1034: nested public types are how a closed set of cases (RpcEndpoint.Unix/Tcp) and per-class options (JsonRpcTransport.Options) are expressed
+dotnet_diagnostic.CA1034.severity = none
 
 # CA1305: Specify IFormatProvider
 dotnet_diagnostic.CA1305.severity = suggestion

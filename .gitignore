@@ -23,3 +23,6 @@ tools/
 
 # Ignore assets
 art/
+
+# Workshop zips from -t:Package
+dist/

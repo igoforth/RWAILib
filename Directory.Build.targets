@@ -1,0 +1,40 @@
+<Project>
+
+    <!-- Workshop packaging: `dotnet build RWAILib.sln -c Release -t:Package`, or one mod's project with the same flags. The
+         target builds (so every AfterTargets=Build step has staged the assemblies and natives), then zips each project that
+         declares ModShip items into dist/<Mod>-<ModVersion>.zip at the superproject root, rooted at the mod folder name so
+         the archive unzips straight into Mods/. A ModShip item is a path relative to ModRoot: a directory ships whole, a
+         file as itself, and a listed path that is not there fails the run. No plain build runs any of this. -->
+    <PropertyGroup>
+        <PackageDistDir>$(MSBuildThisFileDirectory)dist/</PackageDistDir>
+    </PropertyGroup>
+
+    <Target Name="CheckPackageConfiguration" Condition="'@(ModShip)' != ''">
+        <Error Condition="'$(Configuration)' != 'Release'" Text="Package zips the Release build; run it with -c Release (this is $(Configuration))." />
+        <Error Condition="'$(ModRoot)' == '' or '$(ModFileName)' == '' or '$(ModVersion)' == ''" Text="Package needs ModRoot, ModFileName and ModVersion beside the ModShip items." />
+    </Target>
+
+    <Target Name="Package" DependsOnTargets="CheckPackageConfiguration;Build" Condition="'@(ModShip)' != ''">
+        <PropertyGroup>
+            <_PackageStage>$(ProjectDir)$(IntermediateOutputPath)package/</_PackageStage>
+            <_PackageZip>$(PackageDistDir)$(ModFileName)-$(ModVersion).zip</_PackageZip>
+        </PropertyGroup>
+        <ItemGroup>
+            <_ModShipDir Include="@(ModShip)" Condition="$([System.IO.Directory]::Exists('$(ModRoot)%(Identity)'))" />
+            <_ModShipFile Include="@(ModShip)" Condition="$([System.IO.File]::Exists('$(ModRoot)%(Identity)'))" />
+            <_ModShipMissing Include="@(ModShip)" Exclude="@(_ModShipDir);@(_ModShipFile)" />
+        </ItemGroup>
+        <Error Condition="'@(_ModShipMissing)' != ''" Text="$(ModFileName) lists @(_ModShipMissing, ', ') to ship, but it is not under $(ModRoot); build first or fix the ModShip list." />
+        <ItemGroup>
+            <_PackageDirFile Include="$(ModRoot)%(_ModShipDir.Identity)/**" ShipDir="%(_ModShipDir.Identity)/" />
+        </ItemGroup>
+        <RemoveDir Directories="$(_PackageStage)" />
+        <Copy SourceFiles="@(_PackageDirFile)" DestinationFiles="@(_PackageDirFile->'$(_PackageStage)$(ModFileName)/%(ShipDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+        <Copy SourceFiles="@(_ModShipFile->'$(ModRoot)%(Identity)')" DestinationFiles="@(_ModShipFile->'$(_PackageStage)$(ModFileName)/%(Identity)')" />
+        <MakeDir Directories="$(PackageDistDir)" />
+        <ZipDirectory SourceDirectory="$(_PackageStage)" DestinationFile="$(_PackageZip)" Overwrite="true" />
+        <RemoveDir Directories="$(_PackageStage)" />
+        <Message Importance="high" Text="Packaged $(ModFileName) -> $(_PackageZip)" />
+    </Target>
+
+</Project>

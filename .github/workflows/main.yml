@@ -1,89 +1,37 @@
 name: Build
 
-env:
-  # Change this to point to your solution, or the folder in which your solution 
-  # can be found.
-  CORE_PATH: AICore
-  ITEMS_PATH: AIItems
-  SERVER_PATH: AIServer
+# Every push and pull request builds the solution and runs the game-free tests. The mods compile
+# against the Krafs.Rimworld.Ref reference assemblies here (see Directory.Build.targets), which cannot
+# be executed, so AICore.Tests and AIItems.Tests stay a local run against a game install.
 
 on:
   push:
     branches:
-      - master
-    paths-ignore:
-      - 'README.md'
+      - '**'
     tags-ignore:
-      # This will ignore release versions tagged with a version identifier. We'll 
-      # use a separate workflow for them.
       - 'v*'
-    # If you don't want to build on a pull_request, then remove this, but it is 
-    # kind of helpful.
   pull_request:
-    paths-ignore: 
-      - README.md
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   build:
-    name: Build on ${{ matrix.operating-system }}
-    runs-on: ${{ matrix.operating-system }}
-    strategy:
-      matrix:
-        # You can configure operating systems to build on here. It shouldn't make a difference 
-        operating-system: [ubuntu-latest, windows-latest, macOS-latest]
+    name: Build
+    runs-on: ubuntu-latest
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
-      
-    - name: Setup Dotnet
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 8.0.x
-      
-    - name: Build AI Core
-      run: |
-        pushd ${{ env.CORE_PATH }}
-        dotnet restore -f net472 -c Release
-        dotnet build -f net472 -c Release
-        dotnet clean -f net472 -c Release
-        popd
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-    - name: Build Mod
-      run: |
-        dotnet restore 
-        dotnet build ${{ env.CORE_PATH }} -c Release
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
 
-    # I don't know how well testing will work without Rimworld actually installed. 
-    # But if you have unit tests configured to work with dotnet, you may be able 
-    # to uncomment this and add a testing step.
-    # - name: Test Mod
-    #   run: dotnet test ${{ env.SLN_PATH }} --no-restore --verbosity normal
+      - name: Build
+        run: dotnet build RWAILib.sln -c Release
 
-    # There is no `zip` command on windows so you need to use tar.
-    # - name: Zip-up Mod
-    #   run: tar --exclude="*." -zcvf dist.tar.gz About/ Assemblies/ Defs/ Languages/ Patches/ RimCI/ Sounds/ Textures/
-
-    # To modify this with your own directory structure, just change the paths to 
-    # whatever you want. It will not upload any empty directories, those with only
-    # hidden files will also be excluded.
-    - name: Upload Mod Artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: build-${{ matrix.operating-system }}
-        retention-days: 7
-        path: |
-          About/
-          Assemblies/
-          Defs/
-          Languages/
-          LICENSE
-          Patches/
-          Sounds/
-          Source/
-          Textures/
-          !**/.*
-        # This final path is to exclude hidden files such as .gitkeep and .DS_STORE. 
-        # I would recommend keeping it, but I don't think it will break anything if 
-        # you remove or modify it.
+      - name: Test
+        run: dotnet test AICore/Core.Tests/RWAI.Core.Tests.csproj -c Release --no-build

@@ -133,7 +133,7 @@ MA0051.skip_local_functions = true
 dotnet_diagnostic.MA0004.severity = none
 
 # Test code: synchronization-context and culture concerns do not apply, and literal comparisons read better.
-[**/{Tests,Core.Tests}/**.cs]
+[**{Tests,Core.Tests}/**.cs]
 dotnet_diagnostic.CA2007.severity = none
 dotnet_diagnostic.MA0004.severity = none
 dotnet_diagnostic.MA0006.severity = none

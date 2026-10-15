@@ -1,7 +1,6 @@
 # Dev environment files
 .vscode/
 .zed/
-.config/
 
 # Ignore nested artifacts
 **/Assemblies/

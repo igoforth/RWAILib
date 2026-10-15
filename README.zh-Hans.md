@@ -133,4 +133,6 @@ RWAILib/
 
 [MIT](LICENSE) © 2024 Ian Goforth
 
+为 RimWorld 1.5 发布的版本继续按照其发布时所用的 MIT 许可证提供。
+
 作者：**Trojan** · Discord `igoforth` · Steam `TrojanRL` · GitHub [`igoforth`](https://github.com/igoforth)

@@ -13,3 +13,8 @@
     url = ../RWAI_Core.git
     fetchRecurseSubmodules = on-demand
     branch = .
+[submodule "AIConversations"]
+    path = AIConversations
+    url = ../RWAI_Conversations.git
+    fetchRecurseSubmodules = on-demand
+    branch = .

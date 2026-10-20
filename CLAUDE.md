@@ -197,16 +197,19 @@ Pure rules and contract in `AICore/Core/Conversations/` (`ConversationRules.cs`,
 - The overlay draws from a `MapInterfaceOnGUI_BeforeMainTabs` postfix, with no MapComponent, so saves carry no trace of the mod.
 - `SituationText.Measure` counts Han/kana/Hangul as 2.5 Latin characters for budgets.
 
-## AIItems (art and books)
+## AIItems (art, books, epitaphs, relic legends)
 
 - An artwork is described **only when the player opens its Art tab** (`ITab_Art.FillTab` postfix → `UpdateItemDescriptions.Viewed`). Other callers of `CompArt.GenerateImageDescription` (craft letter, info card, tooltips) keep the game's text and send nothing.
 - **Never write the game's fields** (`CompArt.titleInt` etc.); nothing of ours reaches the save. `ArtDisplay_Patch` transpiles the displays to `ArtDisplay.Title`/`Description`, which show the stored text or the game's own.
 - `ArtView` (pure) decides: a stored `ArtText` is current when it is in the game's language and, for a kept title (`KeptTitle`: unique weapon name or styled thing's precept label), written for that title. Another language means describe again (no translation).
 - Input: the game's title and description without rich-text tags (`ArtFacts.Text`), `KeepTitle`, the `ArtPiece` from `ArtReader.Piece` (labels, the tale's record when the image tells one), and the artist (`ArtReader.Author`, with their card when exactly one pawn has that full name).
 - Lookups never touch the ledger: `ArtShelf` holds the current game's texts, filled on load. Results store via `ArtState.Set` (`art` state row + `ArtDescribed` event) on the game thread, dropped when the session changed.
-- `Enrichments` categories (`Art`, `Books`) are toggled in `AIItemsSettings` / `ItemsSettingsPage`; off means no jobs and the game's text; rows stay.
+- `Enrichments` categories (`Art`, `Books`, `Epitaphs`, `Relics`) are toggled in `AIItemsSettings` / `ItemsSettingsPage`; off means no jobs and the game's text; rows stay.
 - Gated on Online and `AICoreMod.NoticeRead(ProviderNotice.ArtistsVersion)`; a sarcophagus plate with someone in it (`ArtReader.Deceased`: name, date of death, `ProfileService.Card`, sent as `ArtPiece.Deceased`) on `BuriedVersion`. Plates ride on the `Art` switch.
 - Books mirror art: `ITab_Book.FillTab` postfix → `UpdateBookDescriptions.Viewed` → `Job.BookDescription` (`describe_book`, facts from `BookReader` as `BookFacts`), stored as state kind `book` with its language and no event, gated on `BooksVersion`. `BookShelf` (keyed by thingIDNumber) feeds `BookDisplay_Patch` (label getters, `DrawBookDescPanel`) and `Book_DescriptionDetailed_Patch`; they show the stored text **only while `BookDisplay.Drawing`** (set around `Root.OnGUI`), so text the game builds while ticking (messages, quests, tales) keeps the game's title and never reaches the save.
+- Epitaphs: a burial (`Building_Grave.Notify_HauledTo`) or a grave selected without a current epitaph (`GetInspectString`) calls `UpdateEpitaphs.Consider`, for the known dead only (named, `ProfileService.Eligible`, a `ProfileService.Card`). After a writer flush it sends `Job.Epitaph` (`write_epitaph`; the server reads the pawn's own death through `ledger.death_of`). The line is tokenized against `GameNames.ForJob`, stored as kind `epitaph` keyed `pawn:<id>` (it follows the person, not the stone), and shown as one inspect-string line.
+- Relic legends (Ideology): selecting a relic, its info card (`SpecialDisplayStats` adds a Legend row) or hovering it on the ideoligion page calls `UpdateRelicLegends.Seen` → `Job.RelicLegend` (`write_relic_legend`, the ideoligion's description as canon), stored as kind `relic` keyed `Precept_<ID>`. A legend is current only in the game's language and while its `Basis` hash (ideoligion name and description, relic name) matches; the tooltip shows it only while `DisplayPass.Drawing`.
+- Shared plumbing: `ItemShelf<T>`, `ItemFlights<T>` and `DisplayPass` (`ItemShelf.cs`). Gates: `ProviderNotice.EpitaphsVersion` and `RelicsVersion` (5).
 
 ## AIServer internals (`AIServer/src/AIServer/`)
 

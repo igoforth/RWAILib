@@ -1,8 +1,8 @@
 name: Release
 
-# A v* tag builds both mods and the server and opens a draft prerelease on this repository carrying
-# AICore-<version>.zip, AIItems-<version>.zip and AIServer.pyz. Releases stay prereleases while 1.5 is
-# alive, so releases/latest keeps serving bootstrap.py and the 1.5 AIServer.pyz to 1.5 players.
+# A v* tag builds the three mods and opens a draft prerelease on this repository carrying
+# AICore-<version>.zip, AIItems-<version>.zip and AIConversations-<version>.zip. Releases stay prereleases
+# while 1.5 is alive, so releases/latest keeps serving bootstrap.py and the 1.5 assets to 1.5 players.
 # Without a RimWorld install, the mods compile against the Krafs.Rimworld.Ref reference assemblies
 # (see Directory.Build.targets), which is why only the game-free RWAI.Core.Tests run here.
 
@@ -45,42 +45,9 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
-  server:
-    name: Server
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Cache the CPython builds the pyz vendors
-        uses: actions/cache@v4
-        with:
-          path: AIServer/vendor/*.tar.gz
-          key: python-build-standalone-${{ hashFiles('AIServer/vendor/manifest.toml') }}
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v10.3.0
-        with:
-          working-directory: AIServer
-
-      - name: Build AIServer.pyz
-        working-directory: AIServer
-        run: |
-          uv sync --frozen
-          uv run python tools/build_pyz.py
-
-      - name: Upload the pyz
-        uses: actions/upload-artifact@v4
-        with:
-          name: server
-          path: AIServer/AIServer.pyz
-          if-no-files-found: error
-
   release:
     name: Release
-    needs: [mods, server]
+    needs: [mods]
     runs-on: ubuntu-latest
     steps:
       - name: Download the assets
@@ -104,4 +71,4 @@ jobs:
           files: |
             assets/AICore-*.zip
             assets/AIItems-*.zip
-            assets/AIServer.pyz
+            assets/AIConversations-*.zip

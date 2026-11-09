@@ -2,14 +2,15 @@
 
 **English** · [简体中文](README.zh-Hans.md) · [Русский](README.ru.md)
 
-**Local, offline AI for RimWorld. No API keys, no cloud, no data leaving your machine.**
+**Local AI for RimWorld. No API keys, no cloud, no data leaving your machine, unless you choose a plan you already pay for.**
 
-RWAILib is a framework that runs a small open-weight language model ([Qwen3.5](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF), or [Gemma 4](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf) on large GPUs) entirely on your own computer and wires it into RimWorld. The first feature built on it rewrites the flavor text of in-game artwork with AI-generated titles and descriptions. The framework is designed so that more AI-driven features can be added over time.
+RWAILib is a framework that runs a small open-weight language model ([Qwen3.5](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF), or [Gemma 4](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf) on large GPUs) on your own computer and wires it into RimWorld. The same mod can instead use a ChatGPT or Claude plan you already have, or a llama.cpp-compatible server you run yourself. The first feature built on it rewrites the flavor text of in-game artwork with AI-generated titles and descriptions; colonists' life stories, memories and conversations followed. The framework is designed so that more AI-driven features can be added over time.
 
-It ships as two Steam Workshop mods backed by a self-contained Python AI server that the mod downloads and manages for you.
+It ships as Steam Workshop mods. Everything runs inside the game: the mod downloads [llamafile](https://github.com/Mozilla-Ocho/llamafile) and a model for you, launches llamafile beside the game, and writes every prompt and reads every reply itself.
 
 - **RimWorldAI Core**: the framework ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006))
 - **RimWorldAI Items**: AI artwork descriptions ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552))
+- **RimWorldAI Conversations**: model-written conversations between colonists
 
 > Supported RimWorld version: **1.7** (the `master` branch holds the 1.5 release) · Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077) · 27 in-game languages
 
@@ -17,43 +18,40 @@ It ships as two Steam Workshop mods backed by a self-contained Python AI server 
 
 ## Features
 
-- **Runs 100% locally.** The model runs on your hardware via [llamafile](https://github.com/Mozilla-Ocho/llamafile). Nothing is sent to any external API.
-- **Zero-config setup.** No API keys. On first run the mod auto-downloads the runtime and a model sized to your GPU.
+- **Runs locally by default.** The model runs on your hardware via [llamafile](https://github.com/Mozilla-Ocho/llamafile). Nothing is sent to any external API unless you pick a hosted plan.
+- **Zero-config setup.** No API keys. On first run the mod auto-downloads llamafile and a model sized to your GPU.
 - **AI artwork descriptions.** Open any sculpture or artwork and its title and description are replaced with a freshly written one. Results are cached.
 - **Hardware-aware model selection.** Picks a model tier based on your available VRAM, or choose one yourself.
 - **Localized.** Generates text in the language RimWorld is running in (27 supported).
 
 ## How it works
 
-RWAILib is three cooperating pieces. The two C# mods run inside RimWorld; the Python server runs as a separate local process and is the only part that touches the model.
+RWAILib is C# mods running inside RimWorld. AICore holds the framework; the feature mods submit jobs to it. For the local model, AICore launches llamafile beside the game and talks to its HTTP endpoint; for a hosted provider it talks to that provider directly.
 
 ```mermaid
 flowchart LR
     subgraph RimWorld["RimWorld (C#, Harmony)"]
         A[AIItems<br/>art Harmony patch]
-        B[AICore<br/>JobClient + ServerManager]
+        B[AICore<br/>JobClient + JobRunner]
     end
     subgraph Local["Local process"]
-        C[AIServer<br/>Python JSON-RPC server]
         D[llamafile<br/>GGUF model]
     end
     A -- JobRequest --> B
-    B -- JSON-RPC over a local socket --> C
-    C -- HTTP :50052 --> D
-    D -- text --> C
-    C -- JobResponse --> B
+    B -- prompt + grammar, HTTP :50052 --> D
+    D -- text --> B
     B -- callback --> A
 ```
 
-When you view a piece of art, AIItems' Harmony patch hashes it and submits a `JobRequest`. AICore's `JobClient` forwards it over JSON-RPC to the Python server, which prompts the local model and returns a new title and description in a `JobResponse`. The result is cached so the model only runs once per item.
+When you view a piece of art, AIItems' Harmony patch hashes it and submits a `JobRequest`. AICore's `JobRunner` builds the prompt and the reply's shape (a JSON schema and a matching GBNF grammar), asks the model, parses the reply and hands back a `JobResponse` with the new title and description. The result is cached so the model only runs once per item.
 
 | Component | Language | Responsibility |
 |-----------|----------|----------------|
-| **AICore** | C# (Harmony) | The framework. Bootstraps, launches, and supervises the Python server; owns the JSON-RPC connection; settings UI; model selection; auto-update. |
-| **AIItems** | C# (Harmony) | Feature mod. Hooks `CompArt.GenerateImageDescription` to swap in AI text; caches results per item. Depends on AICore. |
-| **AIServer** | Python 3.11 | JSON-RPC server that drives a local llamafile instance and generates the text. Distributed as a self-contained `.pyz`. |
+| **AICore** | C# (Harmony) | The framework. Installs and supervises llamafile and the model; builds every prompt and parses every reply (`RWAI.Core`); the hosted providers; settings UI; model selection. |
+| **AIItems** | C# (Harmony) | Feature mod. Describes artwork, books, epitaphs and relic legends; shows the text at display time. Depends on AICore. |
+| **AIConversations** | C# (Harmony) | Feature mod. Model-written conversations over the game's social interactions, with bounded effects. Depends on AICore. |
 
-The C#↔Python contract is a small newline-delimited JSON-RPC 2.0 protocol over a Unix socket (localhost TCP on Windows): `hello`, `ping`, `art_description` and `shutdown`, with one method per job kind so new job types can be added without touching the others. Both ends are hand-rolled: `AICore/Source/JsonRpc*.cs` and `AIServer/src/AIServer/rpc.py`.
+Every job kind is one builder in `AICore/Core/Jobs/`: it turns the job's facts into a prompt and a reply shape, and reads the reply back. New job kinds are added without touching the others.
 
 ## Installation
 
@@ -62,7 +60,7 @@ Subscribe to both mods on the Steam Workshop and enable them (load **Harmony →
 1. [RimWorldAI Core](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006)
 2. [RimWorldAI Items](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552)
 
-On first launch, Core shows a welcome dialog where you pick a model size and confirm. It then downloads the runtime and model into `RWAI/` under your RimWorld config directory (e.g. `~/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/RWAI/` on Linux). This is a one-time download.
+On first launch, Core shows a welcome dialog where you pick where the answers come from (your GPU, a ChatGPT or Claude plan, or your own server) and, for the local model, its size. It then downloads llamafile and the model into `RWAI/` under your RimWorld config directory (e.g. `~/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/RWAI/` on Linux). This is a one-time download.
 
 ### Requirements & model sizes
 
@@ -81,41 +79,32 @@ Users in regions without HuggingFace access get the same files from [ModelScope]
 
 In-game mod settings (RimWorldAI Core):
 
-- **Enable / disable** the AI service (starts/stops the local server).
+- **Start / stop** the AI (launches or stops the local model; pauses requests on a hosted plan).
+- **Answers come from**: your GPU, ChatGPT, Claude Code, or a server you run.
 - **Model size**: Mini / Small / Medium / Large / Custom.
-- **Check for updates on startup**: compares your installed server version against the latest GitHub release.
 
 ## Privacy
 
-Everything runs locally. The only network access is the one-time download of the runtime and model (from GitHub, HuggingFace, or ModelScope) and the optional update check against the GitHub releases API. No game data or generated text is ever sent off your machine.
+With the local model everything runs on your machine. The only network access is the one-time download of llamafile and the model (from GitHub, HuggingFace, or ModelScope). No game data or generated text is sent off your machine. A hosted plan sends the prompts to that provider under its own terms, after you have read what leaves the computer; llamafile moves with the mod, so there is no update check.
 
 ## Building from source
 
-The repository uses git submodules for the three components.
+The repository uses git submodules for the mods.
 
-### C# mods (AICore + AIItems)
+### C# mods
 
-Requires the [.NET SDK](https://dotnet.microsoft.com/en-us/download).
+Requires the [.NET SDK](https://dotnet.microsoft.com/en-us/download) (the version pinned in `.tool-versions`).
 
 ```sh
 git clone --recurse-submodules https://github.com/igoforth/RWAILib.git
 cd RWAILib
-dotnet build -f net472 -c Release
+dotnet build -c Release                  # the solution: RWAI.Core, the three mods and their tests
+dotnet build -c Release -t:Package       # the Workshop zips under dist/
 ```
-
-Or via the [Cake](https://cakebuild.net/) script, which builds both projects in order:
-
-```sh
-dotnet cake          # builds AICore then AIItems
-```
-
-### AIServer (Python)
-
-The server is packaged as a [PEP 441](https://peps.python.org/pep-0441/) `.pyz` zipapp that bundles a platform-specific Python interpreter and `grpcio`, so it runs without a system Python install. Build it with Python 3.11 and [`uv`](https://docs.astral.sh/uv/). See [`AIServer/README.md`](AIServer/README.md) for the full packaging steps (zipapp creation, translation compilation, and vendoring per-platform Python + wheels).
 
 ### Releases
 
-GitHub Actions handle CI and distribution: `main.yml` builds the mods on every push, and `release.yml` packages and publishes a release when a `v*` tag is pushed. The mod fetches `AIServer.pyz` and `.version` from the latest release at runtime.
+GitHub Actions handle CI and distribution: `main.yml` builds the mods on every push, and `release.yml` packages the three mods and opens a draft release when a `v*` tag is pushed. llamafile and the models are downloaded by the mod from their own releases.
 
 ## Repository layout
 
@@ -123,9 +112,8 @@ GitHub Actions handle CI and distribution: `main.yml` builds the mods on every p
 RWAILib/
 ├── AICore/        # C# framework mod (submodule: RWAI_Core)
 ├── AIItems/       # C# artwork-description mod (submodule: RWAI_Items)
-├── AIServer/      # Python JSON-RPC server + llamafile driver (submodule: RWAI_Server)
-├── bootstrap.py   # First-run downloader (curl, llamafile, server, model)
-├── build.cake     # Cake build for the two C# mods
+├── AIConversations/  # C# conversations mod (submodule: RWAI_Conversations)
+├── bootstrap.py   # The 1.5 line's first-run downloader
 └── RWAILib.sln
 ```
 

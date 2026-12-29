@@ -1,6 +1,10 @@
 # Dev environment files
 .vscode/
 .zed/
+.mcp.json
+.agents/mcp_config.json
+.claude/settings.local.json
+.claude/worktrees/
 
 # Ignore nested artifacts
 **/Assemblies/

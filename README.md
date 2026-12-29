@@ -6,7 +6,7 @@
 
 RWAILib is a framework that runs a small open-weight language model ([Qwen3.5](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF), or [Gemma 4](https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf) on large GPUs) on your own computer and wires it into RimWorld. The same mod can instead use a ChatGPT or Claude plan you already have, or a llama.cpp-compatible server you run yourself. The first feature built on it rewrites the flavor text of in-game artwork with AI-generated titles and descriptions; colonists' life stories, memories and conversations followed. The framework is designed so that more AI-driven features can be added over time.
 
-It ships as Steam Workshop mods. Everything runs inside the game: the mod downloads [llamafile](https://github.com/Mozilla-Ocho/llamafile) and a model for you, launches llamafile beside the game, and writes every prompt and reads every reply itself.
+It ships as Steam Workshop mods. Everything runs inside the game: the mod downloads [llamafile](https://github.com/mozilla-ai/llamafile) and a model for you, launches llamafile beside the game, and writes every prompt and reads every reply itself.
 
 - **RimWorldAI Core**: the framework ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006))
 - **RimWorldAI Items**: AI artwork descriptions ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552))
@@ -18,9 +18,9 @@ It ships as Steam Workshop mods. Everything runs inside the game: the mod downlo
 
 ## Features
 
-- **Runs locally by default.** The model runs on your hardware via [llamafile](https://github.com/Mozilla-Ocho/llamafile). Nothing is sent to any external API unless you pick a hosted plan.
+- **Runs locally by default.** The model runs on your hardware via [llamafile](https://github.com/mozilla-ai/llamafile). Nothing is sent to any external API unless you pick a hosted plan.
 - **Zero-config setup.** No API keys. On first run the mod auto-downloads llamafile and a model sized to your GPU.
-- **AI artwork descriptions.** Open any sculpture or artwork and its title and description are replaced with a freshly written one. Results are cached.
+- **AI items, stories and conversations.** Fresh titles and descriptions for artwork and books, epitaphs for the known dead, legends for relics, colonist life stories and memories, and spoken conversations between colonists.
 - **Hardware-aware model selection.** Picks a model tier based on your available VRAM, or choose one yourself.
 - **Localized.** Generates text in the language RimWorld is running in (27 supported).
 
@@ -38,7 +38,7 @@ flowchart LR
         D[llamafile<br/>GGUF model]
     end
     A -- JobRequest --> B
-    B -- prompt + grammar, HTTP :50052 --> D
+    B -- prompt + grammar, HTTP --> D
     D -- text --> B
     B -- callback --> A
 ```
@@ -55,10 +55,11 @@ Every job kind is one builder in `AICore/Core/Jobs/`: it turns the job's facts i
 
 ## Installation
 
-Subscribe to both mods on the Steam Workshop and enable them (load **Harmony → Core → Items**):
+Subscribe to the mods on the Steam Workshop and enable them (load **Harmony → Core → Items / Conversations**):
 
 1. [RimWorldAI Core](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006)
 2. [RimWorldAI Items](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552)
+3. RimWorldAI Conversations
 
 On first launch, Core shows a welcome dialog where you pick where the answers come from (your GPU, a ChatGPT or Claude plan, or your own server) and, for the local model, its size. It then downloads llamafile and the model into `RWAI/` under your RimWorld config directory (e.g. `~/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/RWAI/` on Linux). This is a one-time download.
 

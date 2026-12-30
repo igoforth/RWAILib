@@ -10,7 +10,7 @@ It ships as Steam Workshop mods. Everything runs inside the game: the mod downlo
 
 - **RimWorldAI Core**: the framework ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006))
 - **RimWorldAI Items**: AI artwork descriptions ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552))
-- **RimWorldAI Conversations**: model-written conversations between colonists
+- **RimWorldAI Conversations**: model-written conversations between colonists ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3866699218))
 
 > Supported RimWorld version: **1.7** (the `master` branch holds the 1.5 release) · Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077) · 27 in-game languages
 
@@ -59,7 +59,7 @@ Subscribe to the mods on the Steam Workshop and enable them (load **Harmony → 
 
 1. [RimWorldAI Core](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006)
 2. [RimWorldAI Items](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552)
-3. RimWorldAI Conversations
+3. [RimWorldAI Conversations](https://steamcommunity.com/sharedfiles/filedetails/?id=3866699218)
 
 On first launch, Core shows a welcome dialog where you pick where the answers come from (your GPU, a ChatGPT or Claude plan, or your own server) and, for the local model, its size. It then downloads llamafile and the model into `RWAI/` under your RimWorld config directory (e.g. `~/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/RWAI/` on Linux). This is a one-time download.
 

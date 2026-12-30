@@ -10,7 +10,7 @@ RWAILib 是一个框架，它在你自己的电脑上运行一个小型开放权
 
 - **RimWorldAI Core**：框架本体（[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006)）
 - **RimWorldAI Items**：AI 艺术品、书籍、墓志铭与圣物传说（[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552)）
-- **RimWorldAI Conversations**：由模型撰写的殖民者对话
+- **RimWorldAI Conversations**：由模型撰写的殖民者对话（[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3866699218)）
 
 > 支持的 RimWorld 版本：**1.7**（`master` 分支保留 1.5 版本） · 需要 [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077) · 支持 27 种游戏内语言
 
@@ -59,7 +59,7 @@ flowchart LR
 
 1. [RimWorldAI Core](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006)
 2. [RimWorldAI Items](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552)
-3. RimWorldAI Conversations
+3. [RimWorldAI Conversations](https://steamcommunity.com/sharedfiles/filedetails/?id=3866699218)
 
 首次启动时，Core 会弹出欢迎对话框，让你选择回答来源（本机 GPU、ChatGPT 或 Claude 方案，或自建服务器），并为本地模型选择尺寸。随后它会将 llamafile 和模型下载到 RimWorld 配置目录下的 `RWAI/` 文件夹中（例如在 Linux 上为 `~/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/RWAI/`）。这是一次性下载。
 

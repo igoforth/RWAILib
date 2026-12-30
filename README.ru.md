@@ -10,7 +10,7 @@ RWAILib — это фреймворк, который запускает неб�
 
 - **RimWorldAI Core**: фреймворк ([Мастерская Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006))
 - **RimWorldAI Items**: описания произведений искусства, книг, эпитафии и легенды реликвий ([Мастерская Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552))
-- **RimWorldAI Conversations**: написанные моделью разговоры между поселенцами
+- **RimWorldAI Conversations**: написанные моделью разговоры между поселенцами ([Мастерская Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3866699218))
 
 > Поддерживаемая версия RimWorld: **1.7** (ветка `master` содержит выпуск для 1.5) · Требуется [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077) · 27 внутриигровых языков
 
@@ -59,7 +59,7 @@ flowchart LR
 
 1. [RimWorldAI Core](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938006)
 2. [RimWorldAI Items](https://steamcommunity.com/sharedfiles/filedetails/?id=3269938552)
-3. RimWorldAI Conversations
+3. [RimWorldAI Conversations](https://steamcommunity.com/sharedfiles/filedetails/?id=3866699218)
 
 При первом запуске Core покажет приветственное окно, где вы выберете источник ответов (ваша видеокарта, подписка ChatGPT или Claude либо собственный сервер) и размер локальной модели. После этого мод скачает llamafile и модель в папку `RWAI/` рядом с каталогом настроек RimWorld (например, `~/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/RWAI/` в Linux). Это однократная загрузка.
 
